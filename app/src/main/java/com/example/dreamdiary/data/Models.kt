@@ -16,7 +16,7 @@ data class Dream(
     val mood: Mood?,
     val tags: List<String>
 ) {
-    /** Поиск по названию, описанию и тегам. Регистр не важен (в том числе для кириллицы). */
+    // Поиск по названию, описанию и тегам
     fun matches(query: String): Boolean {
         val q = query.trim().removePrefix("#")
         if (q.isEmpty()) return true

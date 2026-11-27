@@ -84,16 +84,6 @@ fun ProfileScreen(
         }
     }
 
-//    BackHandler {
-//        navController.navigate(Destination.Dreams.route) {
-//            popUpTo(Destination.Home.route) {
-//                inclusive = false
-//            }
-//            launchSingleTop = true
-//            restoreState = false
-//        }
-//    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()

@@ -5,16 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
 
-/**
- * Класс для работы с БД (лабораторная работа №6): наследник SQLiteOpenHelper.
- *
- * Таблицы:
- *  - profile       - единственный профиль пользователя (id всегда 1);
- *  - dreams        - сны;
- *  - tags          - справочник тегов;
- *  - dream_tags    - связь «сон - тег» (многие ко многим);
- *  - achievements  - открытые достижения (код + дата).
- */
+// Таблицы
 class DBHelper(context: Context?) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
@@ -101,9 +92,7 @@ class DBHelper(context: Context?) :
         db.execSQL("create index idx_dream_tags_tag on $TABLE_DREAM_TAGS($COLUMN_TAG_ID);")
     }
 
-    // Данные пользователя нельзя удалять при обновлении: вместо drop table
-    // здесь добавляются шаги миграции, например:
-    //   if (oldVersion < 2) { db.execSQL("alter table dreams add column ...") }
+    // Данные пользователя нельзя удалять при обновлении
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         Log.d(LOG_TAG, "--- onUpgrade database: $oldVersion -> $newVersion ---")
     }

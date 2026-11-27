@@ -3,10 +3,7 @@ package com.example.dreamdiary.data
 import android.content.Context
 import com.example.dreamdiary.ui.theme.ThemeMode
 
-/**
- * Выбранная тема хранится в SharedPreferences: это одна настройка приложения,
- * для неё отдельная таблица в БД не нужна.
- */
+// Выбранная тема хранится
 object ThemeStorage {
     private const val PREFS_NAME = "dream_diary_settings"
     private const val KEY_THEME_MODE = "theme_mode"

@@ -10,17 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 
-/**
- * Вся работа с БД (insert / query / delete из лабораторной) собрана здесь,
- * экраны к SQLite напрямую не обращаются.
- *
- * Один экземпляр на приложение. В отличие от лабораторной, dbHelper.close() после каждой
- * операции не вызывается: открытое соединение переиспользуется.
- *
- * [version] увеличивается после каждой записи. Экраны читают его внутри remember(...),
- * поэтому списки и статистика обновляются сами. Запросы выполняются в основном потоке:
- * для локального дневника объёмы данных небольшие.
- */
+// Работа с бд
 class DreamRepository private constructor(context: Context) {
 
     private val dbHelper = DBHelper(context.applicationContext)
@@ -39,8 +29,6 @@ class DreamRepository private constructor(context: Context) {
             }
     }
 
-    // ---------- Профиль ----------
-
     fun hasProfile(): Boolean =
         DatabaseUtils.queryNumEntries(dbHelper.readableDatabase, DBHelper.TABLE_PROFILE) > 0
 
@@ -58,7 +46,7 @@ class DreamRepository private constructor(context: Context) {
         }
     }
 
-    /** Профиль один: при повторном сохранении строка с id = 1 заменяется. */
+    // Профиль один: при повторном сохранении строка с id = 1 заменяется
     fun saveProfile(name: String, birthIso: String) {
         val cv = ContentValues().apply {
             put(DBHelper.COLUMN_ID, 1)
@@ -72,12 +60,8 @@ class DreamRepository private constructor(context: Context) {
         version++
     }
 
-    // ---------- Сны ----------
-
-    /**
-     * Добавляет сон с тегами и проверяет достижения.
-     * Возвращает достижения, открытые именно этим сном.
-     */
+    // Добавляет сон с тегами и проверяет достижения.
+    // Возвращает достижения, открытые именно этим сном.
     fun addDream(
         title: String,
         description: String,
@@ -132,10 +116,7 @@ class DreamRepository private constructor(context: Context) {
         version++
     }
 
-    /**
-     * Сны от новых к старым. Фильтр по настроению выполняет SQLite, а поиск - Kotlin:
-     * LIKE в SQLite не различает регистр только для латиницы, для кириллицы не работает.
-     */
+    // Сны от новых к старым. Фильтр по настроению выполняет SQLite, поиск Kotlin
     fun getDreams(query: String = "", moods: Set<Mood> = emptySet()): List<Dream> {
         val selection = if (moods.isEmpty()) null
         else "${DBHelper.COLUMN_MOOD} in (${moods.joinToString(",") { "?" }})"
@@ -144,7 +125,7 @@ class DreamRepository private constructor(context: Context) {
             .filter { it.matches(query) }
     }
 
-    /** Сны за период (включительно), по времени записи - для календаря. */
+    // Сны за период (включительно), по времени записи - для календаря
     fun getDreamsInRange(startIso: String, endIso: String): List<Dream> =
         loadDreams(
             "${DBHelper.COLUMN_DREAM_DATE} between ? and ?",
@@ -152,7 +133,7 @@ class DreamRepository private constructor(context: Context) {
             "${DBHelper.COLUMN_CREATED_AT} asc"
         )
 
-    /** Сны в порядке записи (старые первыми): так звёзды на карте не «прыгают» при добавлении новых. */
+    // Сны в порядке записи (старые первыми) для карты
     fun getDreamsOldestFirst(): List<Dream> =
         loadDreams(null, null, "${DBHelper.COLUMN_CREATED_AT} asc, ${DBHelper.COLUMN_ID} asc")
 
@@ -211,8 +192,6 @@ class DreamRepository private constructor(context: Context) {
         }
     }
 
-    // ---------- Статистика ----------
-
     fun getStatistics(): DreamStatistics {
         val db = dbHelper.readableDatabase
 
@@ -268,11 +247,9 @@ class DreamRepository private constructor(context: Context) {
         return dates
     }
 
-    /** Число созвездий: групп из 2+ снов, связанных общими тегами. */
+    // Число созвездий
     fun getConstellationCount(): Int =
         ConstellationLogic.countGroups(getDreamsOldestFirst().map { it.tags })
-
-    // ---------- Достижения ----------
 
     fun getAchievements(): List<AchievementState> {
         val unlocked = loadUnlocked(dbHelper.readableDatabase)
@@ -281,7 +258,7 @@ class DreamRepository private constructor(context: Context) {
 
     fun getUnlockedAchievementsCount(): Int = getAchievements().count { it.unlockedAt != null }
 
-    /** Открытые достижения не отзываются, даже если сон потом удалили. */
+    // Открытые достижения не отзываются, даже если сон потом удалили
     private fun unlockEarnedAchievements(db: SQLiteDatabase): List<AchievementType> {
         val already = loadUnlocked(db).keys
         val progress = measureProgress(db)

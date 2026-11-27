@@ -69,7 +69,7 @@ fun HomeScreen(navController: NavHostController,
                onAddDreamClick: () -> Unit = {} ) {
     val isDarkTheme = MaterialTheme.colorScheme.background == DreamBackground
 
-    // Цитата дня: сначала показываем сохранённую, затем обновляем из ZenQuotes
+    // Цитата дня: сначала загрузка, затем обновляем из ZenQuotes
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     var quote by remember { mutableStateOf(QuoteRepository.getCached(context)) }

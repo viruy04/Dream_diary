@@ -64,9 +64,7 @@ private data class Dream(
     val tags: List<String>
 )
 
-/**
- * Чтение списка тегов из файла res/raw/tags.txt с помощью BufferedReader
- */
+//Чтение списка тегов из файла
 fun loadTagsFromRaw(context: Context): List<String> {
     return try {
         context.resources.openRawResource(R.raw.tags)
@@ -258,9 +256,7 @@ fun DreamsScreen(
     }
 }
 
-/**
- * Окно выбора нескольких настроений одновременно
- */
+// Окно выбора нескольких настроений одновременно
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoodFilterDialog(

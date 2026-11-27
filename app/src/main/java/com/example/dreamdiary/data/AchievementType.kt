@@ -4,7 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.example.dreamdiary.R
 
-/** Числа, по которым проверяются условия достижений. */
+// Числа, по которым проверяются условия достижений.
 data class AchievementProgress(
     val dreams: Int,
     val dreamsWithMood: Int,
@@ -13,9 +13,7 @@ data class AchievementProgress(
     val longestStreak: Int
 )
 
-/**
- * Достижения. Условия вычисляются из данных, в БД хранится только факт открытия.
- */
+// Достижения. Условия вычисляются из данных, в БД хранится только факт открытия
 enum class AchievementType(
     val code: String,
     @StringRes val titleRes: Int,

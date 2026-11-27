@@ -15,24 +15,15 @@ data class Quote(
     val author: String,
     val translatedText: String? // перевод на русский, null - если перевести не удалось
 ) {
-    /** Что показывать на экране: перевод, а если его нет - оригинал. */
+    // Что показывать на экране: перевод, а если его нет - оригинал
     val displayText: String get() = translatedText ?: text
 }
 
-/**
- * Цитата дня: ZenQuotes API (https://docs.zenquotes.io/zenquotes-documentation/)
- * + перевод на русский через DeepL API.
- *
- * Цитата и её перевод кэшируются на день: за сутки выполняется один запрос к ZenQuotes
- * (лимит бесплатного доступа - 5 запросов за 30 секунд) и один к DeepL.
- * Без интернета или без ключа DeepL показывается оригинал либо последняя сохранённая цитата.
- */
+ // Цитата дня и перевод
 object QuoteRepository {
 
     private const val QUOTE_URL = "https://zenquotes.io/api/today"
     const val SITE_URL = "https://zenquotes.io/"
-
-    // Ключи Free заканчиваются на ":fx" и работают только с api-free.deepl.com
     private const val DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate"
     private const val DEEPL_PRO_URL = "https://api.deepl.com/v2/translate"
 
@@ -45,7 +36,7 @@ object QuoteRepository {
     private const val TIMEOUT_MS = 8000
     private const val LOG_TAG = "myLogs"
 
-    /** Последняя сохранённая цитата (любого дня): показывается сразу, пока идёт запрос. */
+    // Последняя сохранённая цитата показывается сразу, пока идёт запрос
     fun getCached(context: Context): Quote? {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val text = prefs.getString(KEY_TEXT, null) ?: return null
@@ -116,7 +107,7 @@ object QuoteRepository {
         }
     }
 
-    /** Ответ - JSON-массив: [{"q": "текст", "a": "автор", ...}]. */
+    // Ответ - JSON-массив
     private fun parseQuote(json: String): Quote? {
         val array = JSONArray(json)
         if (array.length() == 0) return null
@@ -130,11 +121,7 @@ object QuoteRepository {
 
     private fun isTranslationConfigured(): Boolean = BuildConfig.DEEPL_API_KEY.isNotBlank()
 
-    /**
-     * Перевод на русский через DeepL: POST /v2/translate,
-     * заголовок Authorization: DeepL-Auth-Key <ключ>, тело {"text": [...], "target_lang": "RU"}.
-     * Возвращает null, если ключа нет или запрос не удался.
-     */
+    // Перевод на русский через DeepL: POST /v2/translate,
     private fun translate(text: String): String? {
         val key = BuildConfig.DEEPL_API_KEY
         if (key.isBlank()) return null

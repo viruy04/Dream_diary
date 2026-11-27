@@ -1,9 +1,8 @@
 package com.example.dreamdiary.data
 
-/** Серии дней подряд, в которые записан хотя бы один сон. */
+// Серии дней подряд
 object Streaks {
 
-    /** [sortedDates] - уникальные даты yyyy-MM-dd по возрастанию. */
     fun longest(sortedDates: List<String>): Int {
         if (sortedDates.isEmpty()) return 0
         val days = sortedDates.map { DateUtils.epochDay(it) }
@@ -16,7 +15,7 @@ object Streaks {
         return best
     }
 
-    /** Текущая серия: считается, если последний сон записан сегодня или вчера. */
+    // Текущая серия
     fun current(sortedDates: List<String>, todayIso: String = DateUtils.todayIso()): Int {
         if (sortedDates.isEmpty()) return 0
         val days = sortedDates.map { DateUtils.epochDay(it) }
