@@ -73,8 +73,10 @@ fun HomeScreen(navController: NavHostController,
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     var quote by remember { mutableStateOf(QuoteRepository.getCached(context)) }
+    var isQuoteLoading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         QuoteRepository.loadToday(context)?.let { quote = it }
+        isQuoteLoading = false
     }
 
     Column(
@@ -163,10 +165,12 @@ fun HomeScreen(navController: NavHostController,
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Пока цитаты нет (первый запуск без интернета) - запасной текст
+                // Пока цитаты нет: «Загрузка...», а если не удалось загрузить - сообщение об ошибке
                 Text(
                     text = quote?.let { "«${it.displayText}»" }
-                        ?: "«Сны — это королевская дорога в бессознательное.»",
+                        ?: stringResource(
+                            if (isQuoteLoading) R.string.quote_loading else R.string.quote_error
+                        ),
                     style = MaterialTheme.typography.bodyMedium,
                     fontStyle = FontStyle.Italic,
                     color = MaterialTheme.colorScheme.onSurface

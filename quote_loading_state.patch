@@ -1,0 +1,43 @@
+diff --git a/app/src/main/java/com/example/dreamdiary/screens/HomeScreen.kt b/app/src/main/java/com/example/dreamdiary/screens/HomeScreen.kt
+index 509f6ca..69daf46 100644
+--- a/app/src/main/java/com/example/dreamdiary/screens/HomeScreen.kt
++++ b/app/src/main/java/com/example/dreamdiary/screens/HomeScreen.kt
+@@ -73,8 +73,10 @@ fun HomeScreen(navController: NavHostController,
+     val context = LocalContext.current
+     val uriHandler = LocalUriHandler.current
+     var quote by remember { mutableStateOf(QuoteRepository.getCached(context)) }
++    var isQuoteLoading by remember { mutableStateOf(true) }
+     LaunchedEffect(Unit) {
+         QuoteRepository.loadToday(context)?.let { quote = it }
++        isQuoteLoading = false
+     }
+ 
+     Column(
+@@ -163,10 +165,12 @@ fun HomeScreen(navController: NavHostController,
+ 
+                 Spacer(modifier = Modifier.height(8.dp))
+ 
+-                // Пока цитаты нет (первый запуск без интернета) - запасной текст
++                // Пока цитаты нет: «Загрузка...», а если не удалось загрузить - сообщение об ошибке
+                 Text(
+                     text = quote?.let { "«${it.displayText}»" }
+-                        ?: "«Сны — это королевская дорога в бессознательное.»",
++                        ?: stringResource(
++                            if (isQuoteLoading) R.string.quote_loading else R.string.quote_error
++                        ),
+                     style = MaterialTheme.typography.bodyMedium,
+                     fontStyle = FontStyle.Italic,
+                     color = MaterialTheme.colorScheme.onSurface
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index e793db7..6d66892 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -58,6 +58,8 @@
+     <!-- Главный экран (HomeScreen) -->
+     <string name="greeting_default">Привет! Как прошла ночь?</string>
+     <string name="quote_of_the_day">Цитата дня</string>
++    <string name="quote_loading">Загрузка...</string>
++    <string name="quote_error">Не удалось загрузить цитату. Проверьте подключение к интернету.</string>
+     <string name="quote_attribution">Inspirational quotes provided by ZenQuotes API</string>
+     <string name="my_space">Моё пространство</string>
+ 
