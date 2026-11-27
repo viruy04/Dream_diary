@@ -54,11 +54,28 @@ import com.example.dreamdiary.ui.theme.DreamBackground
 import com.example.dreamdiary.ui.theme.HomeButtonDark
 import com.example.dreamdiary.ui.theme.Lavender
 import java.util.Calendar
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextDecoration
+import com.example.dreamdiary.data.QuoteRepository
 
 @Composable
 fun HomeScreen(navController: NavHostController,
                onAddDreamClick: () -> Unit = {} ) {
     val isDarkTheme = MaterialTheme.colorScheme.background == DreamBackground
+
+    // Цитата дня: сначала показываем сохранённую, затем обновляем из ZenQuotes
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    var quote by remember { mutableStateOf(QuoteRepository.getCached(context)) }
+    LaunchedEffect(Unit) {
+        QuoteRepository.loadToday(context)?.let { quote = it }
+    }
 
     Column(
         modifier = Modifier
@@ -146,12 +163,36 @@ fun HomeScreen(navController: NavHostController,
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                // Пока цитаты нет (первый запуск без интернета) - запасной текст
                 Text(
-                    text = "«Сны — это королевская дорога в бессознательное.»",
+                    text = quote?.let { "«${it.displayText}»" }
+                        ?: "«Сны — это королевская дорога в бессознательное.»",
                     style = MaterialTheme.typography.bodyMedium,
                     fontStyle = FontStyle.Italic,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+
+                quote?.let { current ->
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "— ${current.author}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Ссылка на сервис обязательна при бесплатном использовании API
+                    Text(
+                        text = stringResource(R.string.quote_attribution),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable { uriHandler.openUri(QuoteRepository.SITE_URL) }
+                    )
+                }
             }
         }
 

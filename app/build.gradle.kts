@@ -1,3 +1,12 @@
+import java.util.Properties
+
+// Ключ DeepL хранится в local.properties (файл не попадает в git):
+//   DEEPL_API_KEY=ваш_ключ:fx
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -17,6 +26,9 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val deeplKey = localProperties.getProperty("DEEPL_API_KEY", "").trim()
+        buildConfigField("String", "DEEPL_API_KEY", "\"$deeplKey\"")
     }
 
     buildTypes {
@@ -33,6 +45,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
