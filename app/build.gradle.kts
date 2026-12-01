@@ -10,6 +10,14 @@ val localProperties = Properties().apply {
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("dev.detekt") version "2.0.0-alpha.7"
+}
+
+detekt {
+    buildUponDefaultConfig = true // поверх стандартных правил
+    allRules = false // включить только активные по умолчанию правила
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+    baseline = file("$rootDir/config/detekt/baseline.xml") // для существующих проектов
 }
 
 android {
@@ -47,6 +55,8 @@ android {
         compose = true
         buildConfig = true
     }
+
+
 }
 
 dependencies {
