@@ -28,17 +28,16 @@ import com.example.dreamdiary.components.ScreenHeader
 
 private data class MoodStatistic(
     val name: String,
-    val emoji: String,
     val count: Int
 )
 
 @Composable
 fun StatisticsScreen(onBack: () -> Unit = {}) {
     val moods = listOf(
-        MoodStatistic(stringResource(R.string.mood_joy), "😊", 5),
-        MoodStatistic(stringResource(R.string.mood_calm), "🌊", 3),
-        MoodStatistic(stringResource(R.string.mood_scary), "😰", 2),
-        MoodStatistic(stringResource(R.string.mood_sadness), "😔", 1)
+        MoodStatistic(stringResource(R.string.mood_joy), 5),
+        MoodStatistic(stringResource(R.string.mood_calm), 3),
+        MoodStatistic(stringResource(R.string.mood_scary), 2),
+        MoodStatistic(stringResource(R.string.mood_sadness), 1)
     )
 
     val totalDreams = moods.sumOf { it.count }

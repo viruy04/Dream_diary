@@ -1,6 +1,23 @@
+import java.util.Properties
+
+// Ключ DeepL хранится в local.properties (файл не попадает в git):
+//   DEEPL_API_KEY=ваш_ключ:fx
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("dev.detekt") version "2.0.0-alpha.7"
+}
+
+detekt {
+    buildUponDefaultConfig = true // поверх стандартных правил
+    allRules = false // включить только активные по умолчанию правила
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+    baseline = file("$rootDir/config/detekt/baseline.xml") // для существующих проектов
 }
 
 android {
@@ -17,6 +34,9 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val deeplKey = localProperties.getProperty("DEEPL_API_KEY", "").trim()
+        buildConfigField("String", "DEEPL_API_KEY", "\"$deeplKey\"")
     }
 
     buildTypes {
@@ -33,7 +53,10 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+
+
 }
 
 dependencies {

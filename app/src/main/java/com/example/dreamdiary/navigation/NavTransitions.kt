@@ -17,7 +17,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.Alignment
 import androidx.navigation.NavBackStackEntry
 
-/** Все длительности и easing анимаций навигации - меняются в одном месте. */
 object NavMotion {
     // Слайд между обычными экранами
     const val SlideInMs = 320
@@ -38,19 +37,15 @@ object NavMotion {
     val Ease: Easing = FastOutSlowInEasing
 }
 
-/** Группы маршрутов, от которых зависит тип перехода. */
 object NavRoutes {
-    /** Вкладки нижней панели. */
     val tabs: Set<String> = setOf(
         Destination.Home.route,
         Destination.Dreams.route,
         Destination.Profile.route
     )
 
-    /** Экраны онбординга: переход с них на главную - fade, а не слайд. */
     val onboarding: Set<String> = setOf(Destination.Welcome.route)
 
-    /** Экраны, на которых нижняя панель скрыта. */
     val bottomBarHidden: Set<String> = setOf(
         Destination.Welcome.route,
         Destination.Calendar.route,
@@ -60,7 +55,7 @@ object NavRoutes {
     )
 }
 
-// ---------- Выбор типа перехода ----------
+//  Выбор типа перехода
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.useFadeThrough(): Boolean {
     val from = initialState.destination.route
@@ -69,8 +64,6 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.useFadeThrough(): 
     val onboardingToMain = from in NavRoutes.onboarding && to in NavRoutes.tabs
     return tabSwitch || onboardingToMain
 }
-
-// ---------- Fade-through ----------
 
 fun fadeThroughEnter(): EnterTransition {
     val delay = NavMotion.FadeThroughOutMs
@@ -84,8 +77,6 @@ fun fadeThroughEnter(): EnterTransition {
 
 fun fadeThroughExit(): ExitTransition =
     fadeOut(tween(NavMotion.FadeThroughOutMs, easing = NavMotion.Ease))
-
-// ---------- Слайд вперёд ----------
 
 fun AnimatedContentTransitionScope<NavBackStackEntry>.slideForwardEnter(): EnterTransition =
     slideIntoContainer(
@@ -107,8 +98,6 @@ fun AnimatedContentTransitionScope<NavBackStackEntry>.slideForwardExit(): ExitTr
         targetOffset = { fullWidth -> (fullWidth * NavMotion.SlideOffsetFraction).toInt() }
     ) + fadeOut(tween(NavMotion.SlideOutFadeMs, easing = NavMotion.Ease))
 
-// ---------- Слайд назад (зеркально) ----------
-
 fun AnimatedContentTransitionScope<NavBackStackEntry>.slideBackEnter(): EnterTransition =
     slideIntoContainer(
         towards = SlideDirection.Right,
@@ -129,8 +118,6 @@ fun AnimatedContentTransitionScope<NavBackStackEntry>.slideBackExit(): ExitTrans
         targetOffset = { fullWidth -> (fullWidth * NavMotion.SlideOffsetFraction).toInt() }
     ) + fadeOut(tween(NavMotion.SlideOutFadeMs, easing = NavMotion.Ease))
 
-// ---------- То, что передаётся в NavHost ----------
-
 fun AnimatedContentTransitionScope<NavBackStackEntry>.navEnter(): EnterTransition =
     if (useFadeThrough()) fadeThroughEnter() else slideForwardEnter()
 
@@ -142,8 +129,6 @@ fun AnimatedContentTransitionScope<NavBackStackEntry>.navPopEnter(): EnterTransi
 
 fun AnimatedContentTransitionScope<NavBackStackEntry>.navPopExit(): ExitTransition =
     if (useFadeThrough()) fadeThroughExit() else slideBackExit()
-
-// ---------- Нижняя панель ----------
 
 fun bottomBarEnter(): EnterTransition =
     slideInVertically(

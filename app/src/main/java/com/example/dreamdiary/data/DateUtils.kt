@@ -7,11 +7,6 @@ import java.util.GregorianCalendar
 import java.util.Locale
 import java.util.TimeZone
 
-/**
- * Даты в БД хранятся строкой yyyy-MM-dd: она сортируется как текст,
- * поэтому по ней удобно делать диапазоны (календарь, неделя).
- * java.time не используется: minSdk = 24.
- */
 object DateUtils {
 
     private val ru = Locale("ru")
@@ -27,14 +22,11 @@ object DateUtils {
     fun isoDaysAgo(days: Int): String =
         isoOf(Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -days) })
 
-    /** Диапазон дат месяца: month - от 0 до 11, как в Calendar. */
+    // Диапазон дат месяца: month - от 0 до 11, как в Calendar
     fun monthRange(year: Int, month: Int): Pair<String, String> =
         isoOf(year, month + 1, 1) to isoOf(year, month + 1, 31)
 
-    /**
-     * Разбор даты рождения «ДД.ММ.ГГГГ» -> yyyy-MM-dd.
-     * Возвращает null, если дата несуществующая, раньше 1900 года или в будущем.
-     */
+    // Разбор даты рождения «ДД.ММ.ГГГГ» -> yyyy-MM-dd
     fun parseBirthDate(text: String): String? {
         val match = Regex("""^(\d{1,2})\.(\d{1,2})\.(\d{4})$""").matchEntire(text.trim()) ?: return null
         val (d, m, y) = match.destructured
@@ -58,13 +50,13 @@ object DateUtils {
         return if (iso > todayIso()) null else iso
     }
 
-    /** yyyy-MM-dd -> ДД.ММ.ГГГГ */
+    // yyyy-MM-dd -> ДД.ММ.ГГГГ
     fun isoToDisplay(iso: String): String {
         val p = iso.split("-")
         return "${p[2]}.${p[1]}.${p[0]}"
     }
 
-    /** Номер дня от 1970 года, нужен для серий подряд. */
+    // Номер дня от 1970 года, нужен для серий подряд.
     fun epochDay(iso: String): Long {
         val p = iso.split("-").map { it.toInt() }
         val calendar = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
@@ -82,7 +74,7 @@ object DateUtils {
         return age
     }
 
-    /** «2 ноября 2026, 08:30» */
+    // «2 ноября 2026, 08:30»
     fun formatDateTime(millis: Long): String =
         SimpleDateFormat("d MMMM yyyy, HH:mm", ru).format(Date(millis))
 
@@ -90,7 +82,7 @@ object DateUtils {
         SimpleDateFormat("HH:mm", ru).format(Date(millis))
 }
 
-/** Склонения для русского языка. */
+// Склонения
 object RuText {
     fun plural(n: Int, one: String, few: String, many: String): String {
         val mod100 = n % 100

@@ -58,6 +58,9 @@
     <!-- Главный экран (HomeScreen) -->
     <string name="greeting_default">Привет! Как прошла ночь?</string>
     <string name="quote_of_the_day">Цитата дня</string>
+    <string name="quote_loading">Загрузка...</string>
+    <string name="quote_error">Не удалось загрузить цитату. Проверьте подключение к интернету.</string>
+    <string name="quote_attribution">Inspirational quotes provided by ZenQuotes API</string>
     <string name="my_space">Моё пространство</string>
 
     <!-- Экран сновидений (DreamsScreen) -->

@@ -2,7 +2,7 @@ package com.example.dreamdiary.data
 
 object ConstellationLogic {
 
-    /** Количество созвездий: групп из 2 и более снов, связанных общими тегами (напрямую или через другие сны). */
+    // Количество созвездий
     fun countGroups(tagsPerDream: List<List<String>>): Int {
         val n = tagsPerDream.size
         val parent = IntArray(n) { it }

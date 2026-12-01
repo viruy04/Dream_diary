@@ -41,10 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.dreamdiary.data.DateUtils
 import com.example.dreamdiary.data.DreamRepository
 
-/**
- * Стартовый экран первого запуска: имя и дата рождения сохраняются в БД (таблица profile).
- * Фон (картинку welcome_bg) рисует NavigationBarExample под всеми экранами.
- */
+// Стартовый экран первого запуска
 @Composable
 fun WelcomeScreen(
     onContinue: () -> Unit

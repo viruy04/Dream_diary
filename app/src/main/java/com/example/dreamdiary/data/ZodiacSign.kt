@@ -1,8 +1,6 @@
 package com.example.dreamdiary.data
 
-/**
- * Знак зодиака. В БД не хранится: вычисляется по дате рождения.
- */
+// вычисляется
 enum class ZodiacSign(val title: String) {
     ARIES("Овен"),
     TAURUS("Телец"),
@@ -36,7 +34,6 @@ enum class ZodiacSign(val title: String) {
             }
         }
 
-        /** [iso] - дата в формате yyyy-MM-dd. */
         fun fromIso(iso: String): ZodiacSign {
             val parts = iso.split("-")
             return of(parts[1].toInt(), parts[2].toInt())
