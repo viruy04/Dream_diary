@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dreamdiary.R
+import com.example.dreamdiary.data.AchievementType
 import com.example.dreamdiary.data.DateUtils
 import com.example.dreamdiary.data.Dream
 import com.example.dreamdiary.data.DreamRepository
@@ -99,6 +100,11 @@ fun AddDreamDialog(
     val context = LocalContext.current
     val repository = remember(context) { DreamRepository.get(context) }
     val isEditing = dream != null
+
+    // Тексты тостов о новых достижениях готовим заранее: lint запрещает context.getString() в Compose
+    val achievementMessages = AchievementType.entries.associateWith { type ->
+        stringResource(R.string.achievement_unlocked_toast, stringResource(type.titleRes))
+    }
 
     // Поля ввода (при редактировании заполнены данными сна)
     var title by remember { mutableStateOf(dream?.title ?: "") }
@@ -264,14 +270,7 @@ fun AddDreamDialog(
                         repository.updateDream(dream.id, title, description, selectedMood, tags)
                     }
                     newAchievements.forEach { type ->
-                        Toast.makeText(
-                            context,
-                            context.getString(
-                                R.string.achievement_unlocked_toast,
-                                context.getString(type.titleRes)
-                            ),
-                            Toast.LENGTH_LONG
-                        ).show()
+                        Toast.makeText(context, achievementMessages.getValue(type), Toast.LENGTH_LONG).show()
                     }
                     onDismiss()
                 },
