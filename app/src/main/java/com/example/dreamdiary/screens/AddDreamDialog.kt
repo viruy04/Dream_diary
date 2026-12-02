@@ -1,6 +1,7 @@
 package com.example.dreamdiary.components
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,18 +46,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dreamdiary.R
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
-// Список ID настроений из strings.xml
-private val availableMoodResIds = listOf(
-    R.string.mood_calm,
-    R.string.mood_joy,
-    R.string.mood_surprise,
-    R.string.mood_scary,
-    R.string.mood_sadness
-)
+import com.example.dreamdiary.data.AchievementType
+import com.example.dreamdiary.data.DateUtils
+import com.example.dreamdiary.data.Dream
+import com.example.dreamdiary.data.DreamRepository
+import com.example.dreamdiary.data.Mood
 
 /**
  * Отрисовка визуала ползунка скролла (Scrollbar)
@@ -100,41 +94,54 @@ private fun loadTagsFromRaw(context: Context): List<String> {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddDreamDialog(
+    dream: Dream? = null, // null - запись нового сна, иначе редактирование этого сна
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val repository = remember(context) { DreamRepository.get(context) }
+    val isEditing = dream != null
 
-    // Поля ввода
-    var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
+    // Тексты тостов о новых достижениях готовим заранее: lint запрещает context.getString() в Compose
+    val achievementMessages = AchievementType.entries.associateWith { type ->
+        stringResource(R.string.achievement_unlocked_toast, stringResource(type.titleRes))
+    }
+
+    // Поля ввода (при редактировании заполнены данными сна)
+    var title by remember { mutableStateOf(dream?.title ?: "") }
+    var description by remember { mutableStateOf(dream?.description ?: "") }
 
     // Настроение (null пока не выбрано пользователем)
-    var selectedMoodResId by remember { mutableStateOf<Int?>(null) }
+    var selectedMood by remember { mutableStateOf(dream?.mood) }
 
-    // Чтение тегов из файла res/raw/tags.txt
-    val availableTags = remember(context) { loadTagsFromRaw(context) }
-    val selectedTags = remember { mutableStateListOf<String>() }
+    // Чтение тегов из файла res/raw/tags.txt; теги сна, которых нет в файле, остаются в списке
+    val availableTags = remember(context) {
+        val fromFile = loadTagsFromRaw(context)
+        fromFile + dream?.tags.orEmpty().filter { it !in fromFile }
+    }
+    val selectedTags = remember { mutableStateListOf<String>().apply { addAll(dream?.tags.orEmpty()) } }
 
     // Состояние скролла
     val scrollState = rememberScrollState()
     val scrollbarColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
 
-    // Автоматическая дата
+    // Дата и время записи: у нового сна - текущие, у редактируемого остаются прежними
     val currentDate = remember {
-        SimpleDateFormat("d MMMM yyyy, HH:mm", Locale("ru")).format(Date())
+        DateUtils.formatDateTime(dream?.createdAt ?: System.currentTimeMillis())
     }
 
     // Проверка заполнения всех 4 полей
     val isFormValid = title.isNotBlank() &&
             description.isNotBlank() &&
-            selectedMoodResId != null &&
+            selectedMood != null &&
             selectedTags.isNotEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = stringResource(R.string.button_add_dream),
+                text = stringResource(
+                    if (isEditing) R.string.dream_edit_title else R.string.button_add_dream
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -202,12 +209,12 @@ fun AddDreamDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    availableMoodResIds.forEach { moodResId ->
-                        val isSelected = selectedMoodResId == moodResId
+                    Mood.entries.forEach { mood ->
+                        val isSelected = selectedMood == mood
                         FilterChip(
                             selected = isSelected,
-                            onClick = { selectedMoodResId = moodResId },
-                            label = { Text(stringResource(moodResId)) },
+                            onClick = { selectedMood = mood },
+                            label = { Text(stringResource(mood.labelRes)) },
                             shape = RoundedCornerShape(12.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -255,7 +262,18 @@ fun AddDreamDialog(
         },
         confirmButton = {
             Button(
-                onClick = onDismiss,
+                onClick = {
+                    val tags = selectedTags.toList()
+                    val newAchievements = if (dream == null) {
+                        repository.addDream(title, description, selectedMood, tags)
+                    } else {
+                        repository.updateDream(dream.id, title, description, selectedMood, tags)
+                    }
+                    newAchievements.forEach { type ->
+                        Toast.makeText(context, achievementMessages.getValue(type), Toast.LENGTH_LONG).show()
+                    }
+                    onDismiss()
+                },
                 enabled = isFormValid // Заблокировано, пока НЕ заполнены все 4 блока
             ) {
                 Text("Сохранить")

@@ -83,17 +83,50 @@ class DreamRepository private constructor(context: Context) {
             val dreamId = db.insertOrThrow(DBHelper.TABLE_DREAMS, null, cv)
             Log.d(logTag, "row inserted, ID = $dreamId")
 
-            tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().forEach { tag ->
-                val link = ContentValues().apply {
-                    put(DBHelper.COLUMN_DREAM_ID, dreamId)
-                    put(DBHelper.COLUMN_TAG_ID, getOrCreateTagId(db, tag))
-                }
-                db.insertWithOnConflict(
-                    DBHelper.TABLE_DREAM_TAGS, null, link, SQLiteDatabase.CONFLICT_IGNORE
-                )
-            }
+            saveTags(db, dreamId, tags)
 
             unlocked = unlockEarnedAchievements(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+
+        version++
+        return unlocked
+    }
+
+    // Меняет название, описание, настроение и теги сна. Дата записи остаётся прежней.
+    // Возвращает достижения, открытые после правки (например, когда к сну добавили теги).
+    fun updateDream(
+        id: Long,
+        title: String,
+        description: String,
+        mood: Mood?,
+        tags: List<String>
+    ): List<AchievementType> {
+        val db = dbHelper.writableDatabase
+        var unlocked: List<AchievementType> = emptyList()
+
+        db.beginTransaction()
+        try {
+            val cv = ContentValues().apply {
+                put(DBHelper.COLUMN_TITLE, title.trim())
+                put(DBHelper.COLUMN_DESCRIPTION, description.trim())
+                if (mood != null) put(DBHelper.COLUMN_MOOD, mood.code) else putNull(DBHelper.COLUMN_MOOD)
+            }
+            val count = db.update(
+                DBHelper.TABLE_DREAMS, cv, "${DBHelper.COLUMN_ID} = ?", arrayOf(id.toString())
+            )
+            Log.d(logTag, "updated rows count = $count")
+
+            if (count > 0) {
+                // теги заменяются целиком: старые связи удаляются, выбранные записываются заново
+                db.delete(
+                    DBHelper.TABLE_DREAM_TAGS, "${DBHelper.COLUMN_DREAM_ID} = ?", arrayOf(id.toString())
+                )
+                saveTags(db, id, tags)
+                unlocked = unlockEarnedAchievements(db)
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -107,11 +140,6 @@ class DreamRepository private constructor(context: Context) {
         val db = dbHelper.writableDatabase
         // связи в dream_tags удаляются каскадом
         val count = db.delete(DBHelper.TABLE_DREAMS, "${DBHelper.COLUMN_ID} = ?", arrayOf(id.toString()))
-        // теги, которых больше нет ни у одного сна, убираем из справочника
-        db.execSQL(
-            "delete from ${DBHelper.TABLE_TAGS} where ${DBHelper.COLUMN_ID} not in " +
-                    "(select ${DBHelper.COLUMN_TAG_ID} from ${DBHelper.TABLE_DREAM_TAGS})"
-        )
         Log.d(logTag, "deleted rows count = $count")
         version++
     }
@@ -178,6 +206,19 @@ class DreamRepository private constructor(context: Context) {
             }
         }
         return map
+    }
+
+    // Привязывает теги к сну; новые теги попадают в справочник tags
+    private fun saveTags(db: SQLiteDatabase, dreamId: Long, tags: List<String>) {
+        tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().forEach { tag ->
+            val link = ContentValues().apply {
+                put(DBHelper.COLUMN_DREAM_ID, dreamId)
+                put(DBHelper.COLUMN_TAG_ID, getOrCreateTagId(db, tag))
+            }
+            db.insertWithOnConflict(
+                DBHelper.TABLE_DREAM_TAGS, null, link, SQLiteDatabase.CONFLICT_IGNORE
+            )
+        }
     }
 
     private fun getOrCreateTagId(db: SQLiteDatabase, name: String): Long {
