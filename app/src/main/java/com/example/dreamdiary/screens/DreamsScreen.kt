@@ -1,6 +1,5 @@
 package com.example.dreamdiary.screens
 
-import android.content.Context
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
@@ -35,7 +36,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,81 +43,57 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.dreamdiary.R
+import com.example.dreamdiary.components.AddDreamDialog
+import com.example.dreamdiary.data.DateUtils
+import com.example.dreamdiary.data.Dream
+import com.example.dreamdiary.data.DreamRepository
+import com.example.dreamdiary.data.Mood
 import com.example.dreamdiary.ui.theme.DreamBackground
 import com.example.dreamdiary.ui.theme.HomeButtonDark
 import com.example.dreamdiary.ui.theme.Lavender
 
-private data class Dream(
-    val title: String,
-    val date: String,
-    val description: String,
-    val moodResId: Int,
-    val tags: List<String>
+// Выбранные настроения переживают поворот экрана: сохраняются их коды
+private val MoodSetSaver = listSaver<Set<Mood>, String>(
+    save = { moods -> moods.map { it.code } },
+    restore = { codes -> codes.mapNotNull { Mood.fromCode(it) }.toSet() }
 )
 
-//Чтение списка тегов из файла
-fun loadTagsFromRaw(context: Context): List<String> {
-    return try {
-        context.resources.openRawResource(R.raw.tags)
-            .bufferedReader()
-            .use { reader ->
-                reader.readLines()
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-            }
-    } catch (e: Exception) {
-        listOf("Вода", "Природа", "Город", "Путешествие")
-    }
-}
-
-@Composable
-private fun getExampleDreams(allTags: List<String>) = listOf(
-    Dream(
-        title = "Прогулка у моря",
-        date = "2 ноября 2026, 08:30",
-        description = "Мне приснилось, что я гуляю по берегу моря. Вода была очень спокойной, шёл тёплый синий дождь...",
-        moodResId = R.string.mood_calm,
-        tags = allTags.take(2)
-    ),
-    Dream(
-        title = "Необычный город",
-        date = "1 ноября 2026, 09:15",
-        description = "Я оказалась в незнакомом городе, где все дома были необычных цветов, а улочки закручивались в спирали...",
-        moodResId = R.string.mood_surprise,
-        tags = allTags.drop(2).take(3)
-    ),
-    Dream(
-        title = "Встреча с друзьями",
-        date = "30 октября 2026, 07:45",
-        description = "Мы созвонились и отправились в долгое путешествие за город...",
-        moodResId = R.string.mood_joy,
-        tags = allTags.takeLast(2)
-    )
-)
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DreamsScreen(
     onAddDreamClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDarkTheme = MaterialTheme.colorScheme.background == DreamBackground
+    val repository = remember(context) { DreamRepository.get(context) }
 
-    // Состояние открытия диалога выбора несколько настроений
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedMoods by rememberSaveable(stateSaver = MoodSetSaver) {
+        mutableStateOf(emptySet<Mood>())
+    }
     var showFilterDialog by remember { mutableStateOf(false) }
 
-    // Загружаем теги из файла res/raw/tags.txt через BufferedReader
-    val tagsFromFile = remember(context) { loadTagsFromRaw(context) }
-    val exampleDreams = getExampleDreams(tagsFromFile)
+    // Какой сон сейчас открыт на просмотр, правку или удаление
+    var viewedDream by remember { mutableStateOf<Dream?>(null) }
+    var editedDream by remember { mutableStateOf<Dream?>(null) }
+    var deletedDream by remember { mutableStateOf<Dream?>(null) }
+
+    // Список читается из БД; version меняется после каждой записи, поэтому он обновляется сам
+    val dreams = remember(repository.version, query, selectedMoods) {
+        repository.getDreams(query, selectedMoods)
+    }
+    val isFiltering = query.isNotBlank() || selectedMoods.isNotEmpty()
 
     LazyColumn(
         modifier = Modifier
@@ -126,121 +102,36 @@ fun DreamsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column {
-                Spacer(modifier = Modifier.height(20.dp))
+            DreamsHeader(
+                query = query,
+                onQueryChange = { query = it },
+                selectedMoods = selectedMoods,
+                onAddDreamClick = onAddDreamClick,
+                onResetMoods = { selectedMoods = emptySet() },
+                onRemoveMood = { selectedMoods = selectedMoods - it },
+                onOpenFilter = { showFilterDialog = true }
+            )
+        }
 
+        if (dreams.isEmpty()) {
+            item {
                 Text(
-                    text = stringResource(R.string.dreams_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = stringResource(R.string.dreams_subtitle),
+                    text = stringResource(
+                        if (isFiltering) R.string.dreams_not_found else R.string.dreams_empty
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Button(
-                    onClick = onAddDreamClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDarkTheme) HomeButtonDark else Lavender,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null
-                        )
-                        Text(
-                            text = stringResource(R.string.button_add_dream),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Поле поиска
-                OutlinedTextField(
-                    value = "",
-                    onValueChange = { },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Поиск",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Строка с кнопкой «Все» и иконкой Фильтра
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), // Маленький отступ между ними
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FilterChip(
-                        selected = true,
-                        onClick = { },
-                        label = { Text(stringResource(R.string.mood_all)) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-
-                    // Иконка фильтра сразу после кнопки «Все»
-                    IconButton(
-                        onClick = { showFilterDialog = true },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FilterList,
-                            contentDescription = "Фильтр настроений",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = stringResource(R.string.recent_entries),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
                 )
             }
         }
 
-        items(exampleDreams) { dream ->
-            DreamCard(dream)
+        items(dreams, key = { it.id }) { dream ->
+            DreamCard(
+                dream = dream,
+                onView = { viewedDream = dream },
+                onEdit = { editedDream = dream },
+                onDelete = { deletedDream = dream }
+            )
         }
 
         item {
@@ -248,11 +139,212 @@ fun DreamsScreen(
         }
     }
 
-    // Диалоговое окно выбора нескольких настроений
     if (showFilterDialog) {
         MoodFilterDialog(
+            selected = selectedMoods,
+            onApply = {
+                selectedMoods = it
+                showFilterDialog = false
+            },
             onDismiss = { showFilterDialog = false }
         )
+    }
+
+    viewedDream?.let { dream ->
+        DreamDetailDialog(
+            dream = dream,
+            onDismiss = { viewedDream = null },
+            onEdit = {
+                viewedDream = null
+                editedDream = dream
+            },
+            onDelete = {
+                viewedDream = null
+                deletedDream = dream
+            }
+        )
+    }
+
+    editedDream?.let { dream ->
+        AddDreamDialog(
+            dream = dream,
+            onDismiss = { editedDream = null }
+        )
+    }
+
+    deletedDream?.let { dream ->
+        DeleteDreamDialog(
+            dream = dream,
+            onConfirm = {
+                repository.deleteDream(dream.id)
+                deletedDream = null
+            },
+            onDismiss = { deletedDream = null }
+        )
+    }
+}
+
+@Composable
+private fun DreamsHeader(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    selectedMoods: Set<Mood>,
+    onAddDreamClick: () -> Unit,
+    onResetMoods: () -> Unit,
+    onRemoveMood: (Mood) -> Unit,
+    onOpenFilter: () -> Unit
+) {
+    val isDarkTheme = MaterialTheme.colorScheme.background == DreamBackground
+
+    Column {
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = stringResource(R.string.dreams_title),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = stringResource(R.string.dreams_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = onAddDreamClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isDarkTheme) HomeButtonDark else Lavender,
+                contentColor = Color.White
+            )
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null
+                )
+                Text(
+                    text = stringResource(R.string.button_add_dream),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Поиск по названию, описанию и тегам
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(stringResource(R.string.search_placeholder)) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            trailingIcon = if (query.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.search_clear_desc),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            } else null,
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+            )
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        MoodFilterRow(
+            selectedMoods = selectedMoods,
+            onResetMoods = onResetMoods,
+            onRemoveMood = onRemoveMood,
+            onOpenFilter = onOpenFilter
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.recent_entries),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+// «Все» + выбранные настроения + кнопка фильтра
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoodFilterRow(
+    selectedMoods: Set<Mood>,
+    onResetMoods: () -> Unit,
+    onRemoveMood: (Mood) -> Unit,
+    onOpenFilter: () -> Unit
+) {
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.primary,
+        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+    )
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        FilterChip(
+            selected = selectedMoods.isEmpty(),
+            onClick = onResetMoods,
+            label = { Text(stringResource(R.string.mood_all)) },
+            shape = RoundedCornerShape(12.dp),
+            colors = chipColors
+        )
+
+        // Выбранное настроение убирается из фильтра нажатием на него
+        Mood.entries.filter { it in selectedMoods }.forEach { mood ->
+            FilterChip(
+                selected = true,
+                onClick = { onRemoveMood(mood) },
+                label = { Text(stringResource(mood.labelRes)) },
+                shape = RoundedCornerShape(12.dp),
+                colors = chipColors
+            )
+        }
+
+        IconButton(
+            onClick = onOpenFilter,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.FilterList,
+                contentDescription = stringResource(R.string.filter_moods_title),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
 
@@ -260,27 +352,18 @@ fun DreamsScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoodFilterDialog(
+    selected: Set<Mood>,
+    onApply: (Set<Mood>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val moods = listOf(
-        R.string.mood_calm,
-        R.string.mood_surprise,
-        R.string.mood_joy,
-        R.string.mood_scary,
-        R.string.mood_sadness,
-        R.string.mood_angry,
-        R.string.mood_love,
-        R.string.mood_inspiration
-    )
-
-    // Выбранные настроения (множественный выбор)
-    val selectedMoods = remember { mutableStateListOf<Int>() }
+    // Черновик выбора: в фильтр попадает только после «Применить»
+    val draft = remember { mutableStateListOf<Mood>().apply { addAll(selected) } }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Фильтр настроений",
+                text = stringResource(R.string.filter_moods_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -288,7 +371,7 @@ private fun MoodFilterDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Выберите одно или несколько настроений:",
+                    text = stringResource(R.string.filter_moods_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
@@ -297,18 +380,14 @@ private fun MoodFilterDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    moods.forEach { moodResId ->
-                        val isSelected = selectedMoods.contains(moodResId)
+                    Mood.entries.forEach { mood ->
+                        val isSelected = mood in draft
                         FilterChip(
                             selected = isSelected,
                             onClick = {
-                                if (isSelected) {
-                                    selectedMoods.remove(moodResId)
-                                } else {
-                                    selectedMoods.add(moodResId)
-                                }
+                                if (isSelected) draft.remove(mood) else draft.add(mood)
                             },
-                            label = { Text(stringResource(moodResId)) },
+                            label = { Text(stringResource(mood.labelRes)) },
                             leadingIcon = if (isSelected) {
                                 { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
                             } else null,
@@ -323,27 +402,59 @@ private fun MoodFilterDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) {
-                Text("Применить")
+            Button(onClick = { onApply(draft.toSet()) }) {
+                Text(stringResource(R.string.button_apply))
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = {
-                    selectedMoods.clear()
-                    onDismiss()
-                }
-            ) {
-                Text("Сбросить")
+            TextButton(onClick = { onApply(emptySet()) }) {
+                Text(stringResource(R.string.button_reset))
             }
         }
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DreamCard(dream: Dream) {
+private fun DeleteDreamDialog(
+    dream: Dream,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.dream_delete_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = { Text(stringResource(R.string.dream_delete_text, dream.title)) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Text(stringResource(R.string.button_delete))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.button_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun DreamCard(
+    dream: Dream,
+    onView: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
     Card(
+        onClick = onView,
         modifier = Modifier
             .fillMaxWidth()
             .border(
@@ -366,36 +477,31 @@ private fun DreamCard(dream: Dream) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = dream.date,
+                    text = DateUtils.formatDateTime(dream.createdAt),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium
                 )
 
                 Row {
-                    IconButton(
-                        onClick = { },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Visibility,
-                            contentDescription = "Просмотреть",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Удалить",
-                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    CardActionButton(
+                        icon = Icons.Default.Visibility,
+                        description = stringResource(R.string.dream_view_desc),
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = onView
+                    )
+                    CardActionButton(
+                        icon = Icons.Default.Edit,
+                        description = stringResource(R.string.dream_edit_desc),
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = onEdit
+                    )
+                    CardActionButton(
+                        icon = Icons.Default.Delete,
+                        description = stringResource(R.string.dream_delete_desc),
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                        onClick = onDelete
+                    )
                 }
             }
 
@@ -408,53 +514,47 @@ private fun DreamCard(dream: Dream) {
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            if (dream.description.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
 
-            Text(
-                text = dream.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                maxLines = 3
-            )
+                Text(
+                    text = dream.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            val mood = dream.mood
+            if (mood != null || dream.tags.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(14.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                ) {
-                    Text(
-                        text = stringResource(dream.moodResId),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    dream.tags.forEach { tag ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)
-                        ) {
-                            Text(
-                                text = "#$tag",
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                            )
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (mood != null) DreamMoodBadge(mood)
+                    if (dream.tags.isNotEmpty()) DreamTags(dream.tags)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CardActionButton(
+    icon: ImageVector,
+    description: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(32.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = tint,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
