@@ -1,167 +1,126 @@
 package com.example.dreamdiary.data
 
 import android.content.Context
-import android.util.Log
 import com.example.dreamdiary.BuildConfig
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+// Сетевой клиент для запросов
+object NetworkClient {
+    val client = HttpClient {
+        install(ContentNegotiation) { // плагин Ktor для преобразования данных
+            json(Json { // обработка JSON с помощью Kotlin Serialization
+                ignoreUnknownKeys = true // лишние поля из ответа сервера игнорируем
+            })
+        }
+        install(HttpTimeout) {
+            requestTimeoutMillis = 8000
+        }
+    }
+}
+
+// Ответ ZenQuotes
+@Serializable
+class QuoteDto(
+    val q: String? = null, // текст
+    val a: String? = null // автор
+)
+
+// Запрос к DeepL
+@Serializable
+class DeepLRequest(
+    val text: List<String>,
+    @SerialName("source_lang") val sourceLang: String, // с какого языка
+    @SerialName("target_lang") val targetLang: String // на какой
+)
+
+@Serializable
+class DeepLResponse(
+    val translations: List<DeepLTranslation> = emptyList() // список вариантов переводов
+)
+
+@Serializable
+class DeepLTranslation(
+    val text: String? = null // переведённый текст
+)
 
 data class Quote(
-    val text: String,           // оригинал (английский)
+    val text: String,
     val author: String,
     val translatedText: String? // перевод на русский, null - если перевести не удалось
 ) {
-    // Что показывать на экране: перевод, а если его нет - оригинал
+    // показ перевода, если нет - орига
     val displayText: String get() = translatedText ?: text
 }
 
- // Цитата дня и перевод
+// Упрощенный репозиторий цитат без кэша и лишней логики
 object QuoteRepository {
 
     private const val QUOTE_URL = "https://zenquotes.io/api/today"
     const val SITE_URL = "https://zenquotes.io/"
-    private const val DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate"
-    private const val DEEPL_PRO_URL = "https://api.deepl.com/v2/translate"
+    private const val DEEPL_URL = "https://api-free.deepl.com/v2/translate"
 
-    private const val PREFS_NAME = "dream_diary_quote"
-    private const val KEY_TEXT = "text"
-    private const val KEY_TRANSLATION = "translation"
-    private const val KEY_AUTHOR = "author"
-    private const val KEY_DATE = "date"
+    // Заглушка от ошибки
+    fun getCached(context: Context): Quote? = null
 
-    private const val TIMEOUT_MS = 8000
-    private const val LOG_TAG = "myLogs"
-
-    // Последняя сохранённая цитата показывается сразу, пока идёт запрос
-    fun getCached(context: Context): Quote? {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val text = prefs.getString(KEY_TEXT, null) ?: return null
-        val author = prefs.getString(KEY_AUTHOR, null) ?: return null
-        return Quote(text, author, prefs.getString(KEY_TRANSLATION, null))
-    }
-
-    /**
-     * Цитата на сегодня.
-     *  - есть цитата с переводом за сегодня - запросов нет;
-     *  - есть цитата за сегодня без перевода - повторяется только перевод;
-     *  - иначе запрашивается новая цитата и переводится;
-     *  - если сервер недоступен - последняя сохранённая цитата или null.
-     */
-    suspend fun loadToday(context: Context): Quote? = withContext(Dispatchers.IO) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val today = DateUtils.todayIso()
-        val cached = getCached(context)
-        val cachedIsToday = prefs.getString(KEY_DATE, null) == today
-
-        if (cached != null && cachedIsToday) {
-            if (cached.translatedText != null || !isTranslationConfigured()) {
-                return@withContext cached
-            }
-            val translation = translate(cached.text)
-            if (translation == null) {
-                return@withContext cached
-            }
-            prefs.edit().putString(KEY_TRANSLATION, translation).apply()
-            return@withContext cached.copy(translatedText = translation)
-        }
-
-        val original = fetchQuote() ?: return@withContext cached
-        val fresh = original.copy(translatedText = translate(original.text))
-
-        val editor = prefs.edit()
-            .putString(KEY_TEXT, fresh.text)
-            .putString(KEY_AUTHOR, fresh.author)
-            .putString(KEY_DATE, today)
-        if (fresh.translatedText != null) {
-            editor.putString(KEY_TRANSLATION, fresh.translatedText)
-        } else {
-            editor.remove(KEY_TRANSLATION)
-        }
-        editor.apply()
-        fresh
-    }
-
-    private fun fetchQuote(): Quote? {
+    // Скачиваем цитату и сразу переводим ее "на лету" (без сохранения на диск и проверки дат)
+    suspend fun loadToday(context: Context): Quote? {
         return try {
-            val connection = URL(QUOTE_URL).openConnection() as HttpURLConnection
-            try {
-                connection.requestMethod = "GET"
-                connection.connectTimeout = TIMEOUT_MS
-                connection.readTimeout = TIMEOUT_MS
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                    Log.d(LOG_TAG, "quote: HTTP ${connection.responseCode}")
-                    null
-                } else {
-                    parseQuote(connection.inputStream.bufferedReader().use { it.readText() })
-                }
-            } finally {
-                connection.disconnect()
+            // GET-запрос на ZenQuotes
+            val response = NetworkClient.client.get(QUOTE_URL)
+            if (!response.status.isSuccess()) return null
+
+            val item = response.body<List<QuoteDto>>().firstOrNull() ?: return null
+            val text = item.q.orEmpty().trim()
+            val author = item.a.orEmpty().trim()
+
+            // Если текст пустой или пришла заглушка лимита — null
+            if (text.isEmpty() || author.equals("zenquotes.io", ignoreCase = true)) {
+                return null
             }
+
+            // Перевод
+            val translated = translate(text)
+
+            // Возврат цитаты
+            Quote(text = text, author = author, translatedText = translated)
         } catch (e: Exception) {
-            Log.d(LOG_TAG, "quote: request failed: ${e.message}")
             null
         }
     }
 
-    // Ответ - JSON-массив
-    private fun parseQuote(json: String): Quote? {
-        val array = JSONArray(json)
-        if (array.length() == 0) return null
-        val item = array.getJSONObject(0)
-        val text = item.optString("q").trim()
-        val author = item.optString("a").trim()
-        // при превышении лимита сервис может вернуть служебное сообщение вместо цитаты
-        if (text.isEmpty() || author.equals("zenquotes.io", ignoreCase = true)) return null
-        return Quote(text, author, null)
-    }
-
-    private fun isTranslationConfigured(): Boolean = BuildConfig.DEEPL_API_KEY.isNotBlank()
-
-    // Перевод на русский через DeepL: POST /v2/translate,
-    private fun translate(text: String): String? {
+    // POST-запрос перевод на русский
+    private suspend fun translate(text: String): String? {
         val key = BuildConfig.DEEPL_API_KEY
         if (key.isBlank()) return null
 
         return try {
-            val url = if (key.endsWith(":fx")) DEEPL_FREE_URL else DEEPL_PRO_URL
-            val connection = URL(url).openConnection() as HttpURLConnection
-            try {
-                connection.requestMethod = "POST"
-                connection.connectTimeout = TIMEOUT_MS
-                connection.readTimeout = TIMEOUT_MS
-                connection.doOutput = true
-                connection.setRequestProperty("Authorization", "DeepL-Auth-Key $key")
-                connection.setRequestProperty("Content-Type", "application/json")
+            val response = NetworkClient.client.post(DEEPL_URL) {
+                header("Authorization", "DeepL-Auth-Key $key")
+                contentType(ContentType.Application.Json)
+                setBody(DeepLRequest(listOf(text), "EN", "RU"))
+            }
 
-                val body = JSONObject()
-                    .put("text", JSONArray().put(text))
-                    .put("source_lang", "EN")
-                    .put("target_lang", "RU")
-                    .toString()
-                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                    // 403 - неверный ключ, 456 - исчерпана квота символов
-                    Log.d(LOG_TAG, "deepl: HTTP ${connection.responseCode}")
-                    null
-                } else {
-                    val response = connection.inputStream.bufferedReader().use { it.readText() }
-                    JSONObject(response)
-                        .getJSONArray("translations")
-                        .getJSONObject(0)
-                        .optString("text")
-                        .trim()
-                        .ifEmpty { null }
-                }
-            } finally {
-                connection.disconnect()
+            if (response.status.isSuccess()) {
+                response.body<DeepLResponse>().translations
+                    .firstOrNull()?.text?.trim()?.ifEmpty { null }
+            } else {
+                null
             }
         } catch (e: Exception) {
-            Log.d(LOG_TAG, "deepl: request failed: ${e.message}")
             null
         }
     }

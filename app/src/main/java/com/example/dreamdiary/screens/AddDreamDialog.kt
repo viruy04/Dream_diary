@@ -101,10 +101,6 @@ fun AddDreamDialog(
     val repository = remember(context) { DreamRepository.get(context) }
     val isEditing = dream != null
 
-    // Тексты тостов о новых достижениях готовим заранее: lint запрещает context.getString() в Compose
-    val achievementMessages = AchievementType.entries.associateWith { type ->
-        stringResource(R.string.achievement_unlocked_toast, stringResource(type.titleRes))
-    }
 
     // Поля ввода (при редактировании заполнены данными сна)
     var title by remember { mutableStateOf(dream?.title ?: "") }
@@ -264,13 +260,10 @@ fun AddDreamDialog(
             Button(
                 onClick = {
                     val tags = selectedTags.toList()
-                    val newAchievements = if (dream == null) {
+                    if (dream == null) {
                         repository.addDream(title, description, selectedMood, tags)
                     } else {
                         repository.updateDream(dream.id, title, description, selectedMood, tags)
-                    }
-                    newAchievements.forEach { type ->
-                        Toast.makeText(context, achievementMessages.getValue(type), Toast.LENGTH_LONG).show()
                     }
                     onDismiss()
                 },
