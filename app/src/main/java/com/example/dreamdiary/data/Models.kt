@@ -12,7 +12,7 @@ data class Dream(
     val title: String,
     val description: String,
     val dreamDate: String, // yyyy-MM-dd
-    val createdAt: Long,   // epoch millis, нужно для времени записи
+    val createdAt: Long,   // millis для времени записи
     val mood: Mood?,
     val tags: List<String>
 ) {
@@ -26,22 +26,7 @@ data class Dream(
     }
 }
 
+// Для статистики
 data class MoodCount(val mood: Mood, val count: Int)
 
 data class TagCount(val tag: String, val count: Int)
-
-data class AchievementState(
-    val type: AchievementType,
-    val unlockedAt: String? // yyyy-MM-dd, null - ещё не открыто
-)
-
-data class DreamStatistics(
-    val total: Int,
-    val lastWeek: Int,
-    val byMood: List<MoodCount>,
-    val topTags: List<TagCount>,
-    val currentStreak: Int,
-    val longestStreak: Int
-) {
-    val topMood: Mood? get() = byMood.firstOrNull()?.mood
-}

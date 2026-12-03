@@ -69,7 +69,7 @@ fun ProfileScreen(
     val context = LocalContext.current
     val repository = remember(context) { DreamRepository.get(context) }
     val profile = remember(repository.version) { repository.getProfile() }
-    val dreamsCount = remember(repository.version) { repository.getStatistics().total }
+    val dreamsCount = remember(repository.version) { repository.getDreamsCount() }
     val constellationsCount = remember(repository.version) { repository.getConstellationCount() }
     val achievementsCount = remember(repository.version) { repository.getUnlockedAchievementsCount() }
 

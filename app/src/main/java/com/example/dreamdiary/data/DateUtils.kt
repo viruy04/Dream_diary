@@ -50,12 +50,6 @@ object DateUtils {
         return if (iso > todayIso()) null else iso
     }
 
-    // yyyy-MM-dd -> ДД.ММ.ГГГГ
-    fun isoToDisplay(iso: String): String {
-        val p = iso.split("-")
-        return "${p[2]}.${p[1]}.${p[0]}"
-    }
-
     // Номер дня от 1970 года, нужен для серий подряд.
     fun epochDay(iso: String): Long {
         val p = iso.split("-").map { it.toInt() }
@@ -66,9 +60,9 @@ object DateUtils {
         return Math.floorDiv(calendar.timeInMillis, 86_400_000L)
     }
 
-    fun ageYears(birthIso: String, todayIso: String = todayIso()): Int {
+    fun ageYears(birthIso: String): Int {
         val b = birthIso.split("-").map { it.toInt() }
-        val t = todayIso.split("-").map { it.toInt() }
+        val t = todayIso().split("-").map { it.toInt() }
         var age = t[0] - b[0]
         if (t[1] * 100 + t[2] < b[1] * 100 + b[2]) age--
         return age
@@ -95,7 +89,5 @@ object RuText {
         }
     }
 
-    fun dreams(n: Int) = "$n " + plural(n, "сон", "сна", "снов")
     fun years(n: Int) = "$n " + plural(n, "год", "года", "лет")
-    fun days(n: Int) = "$n " + plural(n, "день", "дня", "дней")
 }

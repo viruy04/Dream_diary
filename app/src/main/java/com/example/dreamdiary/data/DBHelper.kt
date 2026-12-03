@@ -3,16 +3,13 @@ package com.example.dreamdiary.data
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import android.util.Log
 
 // Таблицы
 class DBHelper(context: Context?) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
-    val LOG_TAG: String = "myLogs"
-
     companion object {
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val DATABASE_NAME = "dreamDiary.db"
 
         const val COLUMN_ID = "id"
@@ -27,73 +24,33 @@ class DBHelper(context: Context?) :
         const val COLUMN_DREAM_DATE = "dream_date"
         const val COLUMN_CREATED_AT = "created_at"
         const val COLUMN_MOOD = "mood"
-
-        const val TABLE_TAGS = "tags"
-        const val COLUMN_TAG_NAME = "name"
-
-        const val TABLE_DREAM_TAGS = "dream_tags"
-        const val COLUMN_DREAM_ID = "dream_id"
-        const val COLUMN_TAG_ID = "tag_id"
+        const val COLUMN_TAGS = "tags"
 
         const val TABLE_ACHIEVEMENTS = "achievements"
         const val COLUMN_CODE = "code"
         const val COLUMN_UNLOCKED_AT = "unlocked_at"
     }
 
-    // Без этого SQLite не проверяет внешние ключи и не удаляет связи тегов при удалении сна
-    override fun onConfigure(db: SQLiteDatabase) {
-        super.onConfigure(db)
-        db.setForeignKeyConstraintsEnabled(true)
+    override fun onCreate(db: SQLiteDatabase?) {
+        db?.execSQL(
+            "create table $TABLE_PROFILE ($COLUMN_ID integer primary key autoincrement, " +
+                    "$COLUMN_PROFILE_NAME text, $COLUMN_BIRTH_DATE text);"
+        )
+        db?.execSQL(
+            "create table $TABLE_DREAMS ($COLUMN_ID integer primary key autoincrement, " +
+                    "$COLUMN_TITLE text, $COLUMN_DESCRIPTION text, $COLUMN_DREAM_DATE text, " +
+                    "$COLUMN_CREATED_AT integer, $COLUMN_MOOD text, $COLUMN_TAGS text);"
+        )
+        db?.execSQL(
+            "create table $TABLE_ACHIEVEMENTS ($COLUMN_CODE text primary key, " +
+                    "$COLUMN_UNLOCKED_AT text);"
+        )
     }
 
-    override fun onCreate(db: SQLiteDatabase) {
-        Log.d(LOG_TAG, "--- onCreate database ---")
-
-        db.execSQL(
-            "create table $TABLE_PROFILE (" +
-                    "$COLUMN_ID integer primary key check ($COLUMN_ID = 1), " +
-                    "$COLUMN_PROFILE_NAME text not null, " +
-                    "$COLUMN_BIRTH_DATE text not null);"
-        )
-
-        db.execSQL(
-            "create table $TABLE_DREAMS (" +
-                    "$COLUMN_ID integer primary key autoincrement, " +
-                    "$COLUMN_TITLE text not null, " +
-                    "$COLUMN_DESCRIPTION text not null default '', " +
-                    "$COLUMN_DREAM_DATE text not null, " +
-                    "$COLUMN_CREATED_AT integer not null, " +
-                    "$COLUMN_MOOD text);"
-        )
-
-        db.execSQL(
-            "create table $TABLE_TAGS (" +
-                    "$COLUMN_ID integer primary key autoincrement, " +
-                    "$COLUMN_TAG_NAME text not null unique);"
-        )
-
-        db.execSQL(
-            "create table $TABLE_DREAM_TAGS (" +
-                    "$COLUMN_DREAM_ID integer not null, " +
-                    "$COLUMN_TAG_ID integer not null, " +
-                    "primary key ($COLUMN_DREAM_ID, $COLUMN_TAG_ID), " +
-                    "foreign key ($COLUMN_DREAM_ID) references $TABLE_DREAMS($COLUMN_ID) on delete cascade, " +
-                    "foreign key ($COLUMN_TAG_ID) references $TABLE_TAGS($COLUMN_ID) on delete cascade);"
-        )
-
-        db.execSQL(
-            "create table $TABLE_ACHIEVEMENTS (" +
-                    "$COLUMN_CODE text primary key, " +
-                    "$COLUMN_UNLOCKED_AT text not null);"
-        )
-
-        db.execSQL("create index idx_dreams_date on $TABLE_DREAMS($COLUMN_DREAM_DATE);")
-        db.execSQL("create index idx_dreams_mood on $TABLE_DREAMS($COLUMN_MOOD);")
-        db.execSQL("create index idx_dream_tags_tag on $TABLE_DREAM_TAGS($COLUMN_TAG_ID);")
-    }
-
-    // Данные пользователя нельзя удалять при обновлении
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        Log.d(LOG_TAG, "--- onUpgrade database: $oldVersion -> $newVersion ---")
+    override fun onUpgrade(db: SQLiteDatabase?, p1: Int, p2: Int) {
+        db?.execSQL("drop table if exists $TABLE_PROFILE")
+        db?.execSQL("drop table if exists $TABLE_DREAMS")
+        db?.execSQL("drop table if exists $TABLE_ACHIEVEMENTS")
+        onCreate(db)
     }
 }
