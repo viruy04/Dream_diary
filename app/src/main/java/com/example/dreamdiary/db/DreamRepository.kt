@@ -1,10 +1,20 @@
-package com.example.dreamdiary.data
+package com.example.dreamdiary.db
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.DatabaseUtils
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.example.dreamdiary.data.AchievementProgress
+import com.example.dreamdiary.data.AchievementType
+import com.example.dreamdiary.data.ConstellationLogic
+import com.example.dreamdiary.data.DateUtils
+import com.example.dreamdiary.data.Dream
+import com.example.dreamdiary.data.Mood
+import com.example.dreamdiary.data.Profile
+import com.example.dreamdiary.data.Streaks
+import kotlin.collections.plusAssign
 
 class DreamRepository private constructor(context: Context) {
 
@@ -43,7 +53,7 @@ class DreamRepository private constructor(context: Context) {
         }
     }
 
-    // Сохраняем или обновляем профиль (он у нас один на все приложение)
+    // Сохраняем профиль (он у нас один на все приложение)
     fun saveProfile(name: String, birthIso: String) {
         val db = dbHelper.writableDatabase
         val cv = ContentValues().apply {
@@ -114,10 +124,8 @@ class DreamRepository private constructor(context: Context) {
 
     // Получение сна с фильтрацией по поиску и настроению
     fun getDreams(query: String = "", moods: Set<Mood> = emptySet()): List<Dream> {
-        val selection = if (moods.isEmpty()) null
-        else "${DBHelper.COLUMN_MOOD} in (${moods.joinToString(",") { "?" }})"
-        val args = if (moods.isEmpty()) null else moods.map { it.code }.toTypedArray()
-        return loadDreams(selection, args, "${DBHelper.COLUMN_DREAM_DATE} desc, ${DBHelper.COLUMN_CREATED_AT} desc")
+        return loadDreams(null, null, "dream_date desc, created_at desc")
+            .filter { moods.isEmpty() || it.mood in moods }
             .filter { it.matches(query) }
     }
 
@@ -155,7 +163,11 @@ class DreamRepository private constructor(context: Context) {
                     description = c.getString(descCol),
                     dreamDate = c.getString(dateCol),
                     createdAt = c.getLong(createdCol),
-                    mood = Mood.fromCode(c.getString(moodCol)),
+                    mood = Mood.fromCode(
+                        c.getString(
+                            moodCol
+                        )
+                    ),
                     tags = c.getString(tagsCol).split(",").filter { it.isNotEmpty() }
                 )
             }
@@ -163,29 +175,27 @@ class DreamRepository private constructor(context: Context) {
         return result
     }
 
-    // Созвездия по тегам
+    // Созвездия (группы снов) по тегам
     fun getConstellationCount(): Int =
         ConstellationLogic.countGroups(getDreamsOldestFirst().map { it.tags })
 
     // Открытые достижения
-    fun getUnlockedAchievementsCount(): Int {
-        val unlocked = loadUnlocked()
-        return AchievementType.entries.count { unlocked[it.code] != null }
-    }
+    fun getUnlockedAchievementsCount(): Int =
+        DatabaseUtils.queryNumEntries(dbHelper.readableDatabase, DBHelper.TABLE_ACHIEVEMENTS).toInt()
 
     // Не выполнил ли юзер условия для новых достижений
     private fun unlockEarnedAchievements() {
-        val already = loadUnlocked().keys
-        val progress = measureProgress()
-        val newly = AchievementType.entries.filter { it.code !in already && it.isEarned(progress) }
+        val opened = loadUnlocked().keys   // коды открытых ачивок
+        val progress = measureProgress()   // сколько снов, тегов и тд
 
-        val db = dbHelper.writableDatabase
-        newly.forEach { type ->
-            val cv = ContentValues().apply {
-                put(DBHelper.COLUMN_CODE, type.code)
-                put(DBHelper.COLUMN_UNLOCKED_AT, DateUtils.todayIso())
-            }
-            db.insert(DBHelper.TABLE_ACHIEVEMENTS, null, cv)
+        for (type in AchievementType.entries) {
+            if (type.code in opened) continue      // открыта, пропускаем
+            if (!type.isEarned(progress)) continue // условие не выполнено, пропускаем
+
+            val cv = ContentValues()
+            cv.put(DBHelper.COLUMN_CODE, type.code)
+            cv.put(DBHelper.COLUMN_UNLOCKED_AT, DateUtils.todayIso())
+            dbHelper.writableDatabase.insert(DBHelper.TABLE_ACHIEVEMENTS, null, cv)
         }
     }
 
@@ -204,16 +214,24 @@ class DreamRepository private constructor(context: Context) {
     // Считаем прогресс для ачивок (сколько снов, с настроением, тегами и т.д.)
     private fun measureProgress(): AchievementProgress {
         val dreams = getDreamsOldestFirst()
+
+        // Считаем, сколько раз встречается каждый тег
+        val tagCounts = HashMap<String, Int>()
+        for (dream in dreams) {
+            for (tag in dream.tags) {
+                tagCounts[tag] = (tagCounts[tag] ?: 0) + 1
+            }
+        }
+
+        // Уникальные даты по возрастанию для подсчёта серии
+        val dates = dreams.map { it.dreamDate }.distinct().sorted() // остав дату, -повторы, сортировка
+
         return AchievementProgress(
             dreams = dreams.size,
             dreamsWithMood = dreams.count { it.mood != null },
             dreamsWithTags = dreams.count { it.tags.isNotEmpty() },
-            maxTagUses = dreams.flatMap { it.tags }.groupingBy { it }.eachCount().values.maxOrNull() ?: 0,
-            longestStreak = Streaks.longest(sortedDates(dreams))
+            maxTagUses = tagCounts.values.maxOrNull() ?: 0,
+            longestStreak = Streaks.longest(dates)
         )
     }
-
-    // Уникальные даты по возрастанию (чтобы стрики считать)
-    private fun sortedDates(dreams: List<Dream>): List<String> =
-        dreams.map { it.dreamDate }.distinct().sorted()
 }

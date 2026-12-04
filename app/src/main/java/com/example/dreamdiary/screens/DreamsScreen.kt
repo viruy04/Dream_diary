@@ -59,7 +59,7 @@ import com.example.dreamdiary.R
 import com.example.dreamdiary.components.AddDreamDialog
 import com.example.dreamdiary.data.DateUtils
 import com.example.dreamdiary.data.Dream
-import com.example.dreamdiary.data.DreamRepository
+import com.example.dreamdiary.db.DreamRepository
 import com.example.dreamdiary.data.Mood
 import com.example.dreamdiary.ui.theme.DreamBackground
 import com.example.dreamdiary.ui.theme.HomeButtonDark

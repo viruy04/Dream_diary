@@ -1,4 +1,4 @@
-package com.example.dreamdiary.data
+package com.example.dreamdiary.db
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 // Таблицы
 class DBHelper(context: Context?) :
-    SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+    android.database.sqlite.SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
     companion object {
         private const val DATABASE_VERSION = 2
