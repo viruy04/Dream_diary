@@ -39,7 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import com.example.dreamdiary.data.DateUtils
-import com.example.dreamdiary.data.DreamRepository
+import com.example.dreamdiary.db.DreamRepository
 
 // Стартовый экран первого запуска
 @Composable

@@ -1,4 +1,4 @@
-package com.example.dreamdiary.data
+package com.example.dreamdiary.api
 
 import android.content.Context
 import com.example.dreamdiary.BuildConfig

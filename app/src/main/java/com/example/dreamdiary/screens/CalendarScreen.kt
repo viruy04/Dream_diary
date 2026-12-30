@@ -43,7 +43,7 @@ import com.example.dreamdiary.R
 import com.example.dreamdiary.components.ScreenHeader
 import com.example.dreamdiary.data.DateUtils
 import com.example.dreamdiary.data.Dream
-import com.example.dreamdiary.data.DreamRepository
+import com.example.dreamdiary.db.DreamRepository
 import java.util.Calendar
 
 private val monthNames = listOf(
@@ -68,7 +68,7 @@ fun CalendarScreen(onBack: () -> Unit = {}) {
 
     val today = remember { Calendar.getInstance() }
     val todayYear = today.get(Calendar.YEAR)
-    val todayMonth = today.get(Calendar.MONTH) // 0..11
+    val todayMonth = today.get(Calendar.MONTH)
     val todayDay = today.get(Calendar.DAY_OF_MONTH)
 
     var year by rememberSaveable { mutableStateOf(todayYear) }
@@ -76,12 +76,12 @@ fun CalendarScreen(onBack: () -> Unit = {}) {
     var selectedDay by rememberSaveable { mutableStateOf(todayDay) }
     var viewedDream by remember { mutableStateOf<Dream?>(null) }
 
-    // Сны выбранного месяца берутся из БД; version меняется после каждой записи
+    // Сны выбранного месяца берутся из БД
     val monthDreams = remember(repository.version, year, month) {
         val (start, end) = DateUtils.monthRange(year, month)
         repository.getDreamsInRange(start, end)
     }
-    // Дни месяца, в которые есть записи (dreamDate = yyyy-MM-dd)
+    // Дни месяца, в которые есть записи
     val daysWithDreams = remember(monthDreams) {
         monthDreams.map { it.dreamDate.substring(8, 10).toInt() }.toSet()
     }

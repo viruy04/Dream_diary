@@ -1,6 +1,5 @@
 package com.example.dreamdiary.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NightlightRound
@@ -30,7 +28,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -50,11 +47,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.example.dreamdiary.R
-import com.example.dreamdiary.navigation.Destination
 import com.example.dreamdiary.ui.theme.ThemeMode
 import androidx.compose.ui.platform.LocalContext
 import com.example.dreamdiary.data.DateUtils
-import com.example.dreamdiary.data.DreamRepository
+import com.example.dreamdiary.db.DreamRepository
 import com.example.dreamdiary.data.RuText
 
 @Composable

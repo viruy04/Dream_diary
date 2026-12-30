@@ -10,7 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation.compose.rememberNavController
-import com.example.dreamdiary.data.DreamRepository
+import com.example.dreamdiary.db.DreamRepository
 import com.example.dreamdiary.data.ThemeStorage
 import com.example.dreamdiary.navigation.Destination
 import com.example.dreamdiary.navigation.NavigationBarExample

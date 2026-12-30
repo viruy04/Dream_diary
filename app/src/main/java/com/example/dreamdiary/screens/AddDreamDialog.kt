@@ -1,7 +1,6 @@
 package com.example.dreamdiary.components
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,10 +45,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dreamdiary.R
-import com.example.dreamdiary.data.AchievementType
 import com.example.dreamdiary.data.DateUtils
 import com.example.dreamdiary.data.Dream
-import com.example.dreamdiary.data.DreamRepository
+import com.example.dreamdiary.db.DreamRepository
 import com.example.dreamdiary.data.Mood
 
 /**
