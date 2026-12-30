@@ -126,8 +126,9 @@
     <string name="stat_total_dreams">Всего снов</string>
     <string name="stat_for_week">За неделю</string>
     <string name="stat_mood_title">Настроение во снах</string>
-    <string name="stat_summary_days">За последние 7 дней записано 4 сна</string>
-    <string name="stat_frequent_mood">Самое частое настроение — радостное</string>
+    <string name="stat_empty">Добавьте первый сон, чтобы увидеть статистику.</string>
+    <string name="stat_unrated">В записях пока не указано настроение.</string>
+    <string name="stat_mood_share">%1$d (%2$d%%)</string>
 
     <!-- Экран «Созвездие снов» (ConstellationScreen) -->
     <string name="constellation_subtitle">Найди связь между своими снами</string>
