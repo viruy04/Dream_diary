@@ -17,9 +17,9 @@ enum class ZodiacSign(val title: String) {
 
     companion object {
         fun of(month: Int, day: Int): ZodiacSign {
-            val md = month * 100 + day // 21 марта -> 321
+            val md = month * 100 + day // смена формата
             return when {
-                md >= 1222 || md <= 119 -> CAPRICORN // знак переходит через границу года
+                md !in 120..<1222 -> CAPRICORN // знак переходит через границу года
                 md <= 218 -> AQUARIUS
                 md <= 320 -> PISCES
                 md <= 419 -> ARIES

@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 // Таблицы
 class DBHelper(context: Context?) :
-    android.database.sqlite.SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+    SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
     companion object {
         private const val DATABASE_VERSION = 2

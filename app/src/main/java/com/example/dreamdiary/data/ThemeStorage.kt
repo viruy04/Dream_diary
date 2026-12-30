@@ -2,6 +2,7 @@ package com.example.dreamdiary.data
 
 import android.content.Context
 import com.example.dreamdiary.ui.theme.ThemeMode
+import androidx.core.content.edit
 
 // Выбранная тема хранится
 object ThemeStorage {
@@ -16,8 +17,8 @@ object ThemeStorage {
 
     fun save(context: Context, mode: ThemeMode) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_THEME_MODE, mode.name)
-            .apply()
+            .edit {
+                putString(KEY_THEME_MODE, mode.name)
+            }
     }
 }

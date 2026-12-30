@@ -2,7 +2,7 @@ package com.example.dreamdiary.data
 
 object ConstellationLogic {
 
-    // Количество созвездий
+    // Количество созвездий алгоритм DSU (Disjoint Set Union / Система непересекающихся множеств)
     fun countGroups(tagsPerDream: List<List<String>>): Int {
         val n = tagsPerDream.size
         val parent = IntArray(n) { it }
