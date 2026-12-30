@@ -14,17 +14,4 @@ object Streaks {
         }
         return best
     }
-
-    // Текущая серия
-    fun current(sortedDates: List<String>, todayIso: String = DateUtils.todayIso()): Int {
-        if (sortedDates.isEmpty()) return 0
-        val days = sortedDates.map { DateUtils.epochDay(it) }
-        val gapToToday = DateUtils.epochDay(todayIso) - days.last()
-        if (gapToToday > 1) return 0
-        var run = 1
-        for (i in days.size - 1 downTo 1) {
-            if (days[i] - days[i - 1] == 1L) run++ else break
-        }
-        return run
-    }
 }

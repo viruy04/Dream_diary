@@ -19,28 +19,28 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dreamdiary.R
 import com.example.dreamdiary.components.ScreenHeader
-
-private data class MoodStatistic(
-    val name: String,
-    val count: Int
-)
+import com.example.dreamdiary.data.DateUtils
+import com.example.dreamdiary.data.DreamStatistics
+import com.example.dreamdiary.data.Mood
+import com.example.dreamdiary.db.DreamRepository
+import kotlin.math.roundToInt
 
 @Composable
 fun StatisticsScreen(onBack: () -> Unit = {}) {
-    val moods = listOf(
-        MoodStatistic(stringResource(R.string.mood_joy), 5),
-        MoodStatistic(stringResource(R.string.mood_calm), 3),
-        MoodStatistic(stringResource(R.string.mood_scary), 2),
-        MoodStatistic(stringResource(R.string.mood_sadness), 1)
-    )
-
-    val totalDreams = moods.sumOf { it.count }
+    val context = LocalContext.current
+    val repository = remember(context) { DreamRepository.get(context) }
+    val today = DateUtils.todayIso()
+    val stats = remember(repository, repository.version, today) {
+        DreamStatistics(repository.getDreams(), DateUtils.isoDaysAgo(6), today)
+    }
 
     Column(
         modifier = Modifier
@@ -62,13 +62,13 @@ fun StatisticsScreen(onBack: () -> Unit = {}) {
         ) {
             StatisticCard(
                 title = stringResource(R.string.stat_total_dreams),
-                value = totalDreams.toString(),
+                value = stats.total.toString(),
                 modifier = Modifier.weight(1f)
             )
 
             StatisticCard(
                 title = stringResource(R.string.stat_for_week),
-                value = "4",
+                value = stats.weeklyTotal.toString(),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -98,55 +98,17 @@ fun StatisticsScreen(onBack: () -> Unit = {}) {
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                moods.forEach { mood ->
+                if (stats.rated == 0) {
+                    Text(stringResource(if (stats.total == 0) R.string.stat_empty else R.string.stat_unrated))
+                } else Mood.entries.forEach { mood ->
                     MoodBar(
-                        mood = mood,
-                        total = totalDreams
+                        name = stringResource(mood.labelRes),
+                        count = stats.moodCounts[mood] ?: 0,
+                        total = stats.rated
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
                 }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = stringResource(R.string.recent_entries),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(16.dp)
-                ),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
-            )
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = stringResource(R.string.stat_summary_days),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = stringResource(R.string.stat_frequent_mood),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
             }
         }
     }
@@ -190,22 +152,24 @@ private fun StatisticCard(
 
 @Composable
 private fun MoodBar(
-    mood: MoodStatistic,
+    name: String,
+    count: Int,
     total: Int
 ) {
+    val fraction = count.toFloat() / total
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${mood.name}",
+                text = name,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
             Text(
-                text = mood.count.toString(),
+                text = stringResource(R.string.stat_mood_share, count, (fraction * 100).roundToInt()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
@@ -224,7 +188,7 @@ private fun MoodBar(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(if (total > 0) mood.count.toFloat() / total else 0f)
+                    .fillMaxWidth(fraction)
                     .height(8.dp)
                     .background(
                         MaterialTheme.colorScheme.primary,

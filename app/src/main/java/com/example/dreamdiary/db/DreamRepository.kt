@@ -25,7 +25,7 @@ class DreamRepository private constructor(context: Context) {
         private set
 
     companion object {
-        @Volatile
+        @Volatile // 1 экземпляр
         private var instance: DreamRepository? = null
 
         // Репозиторий
@@ -53,7 +53,7 @@ class DreamRepository private constructor(context: Context) {
         }
     }
 
-    // Сохраняем профиль (он у нас один на все приложение)
+    // Сохраняем профиль
     fun saveProfile(name: String, birthIso: String) {
         val db = dbHelper.writableDatabase
         val cv = ContentValues().apply {
@@ -211,7 +211,7 @@ class DreamRepository private constructor(context: Context) {
         return map
     }
 
-    // Считаем прогресс для ачивок (сколько снов, с настроением, тегами и т.д.)
+    // прогресс для ачивок (сколько снов, с настроением, тегами и тд)
     private fun measureProgress(): AchievementProgress {
         val dreams = getDreamsOldestFirst()
 
@@ -223,8 +223,8 @@ class DreamRepository private constructor(context: Context) {
             }
         }
 
-        // Уникальные даты по возрастанию для подсчёта серии
-        val dates = dreams.map { it.dreamDate }.distinct().sorted() // остав дату, -повторы, сортировка
+        // Уникальные даты по возрастанию для серии
+        val dates = dreams.map { it.dreamDate }.distinct().sorted() // оставляем дату, -повторы, сортировка
 
         return AchievementProgress(
             dreams = dreams.size,
