@@ -85,5 +85,12 @@ enum class AchievementType(
         R.string.achievement_universe_guardian_condition,
         R.drawable.achievement_universe_guardian,
         { it.dreams >= 25 }
-    )
+    );
+
+    companion object {
+        fun unlockedFrom(datesByCode: Map<String, String>): Map<AchievementType, String> =
+            entries.mapNotNull { type ->
+                datesByCode[type.code]?.let { date -> type to date }
+            }.toMap()
+    }
 }

@@ -67,7 +67,7 @@ fun ProfileScreen(
     val profile = remember(repository.version) { repository.getProfile() }
     val dreamsCount = remember(repository.version) { repository.getDreamsCount() }
     val constellationsCount = remember(repository.version) { repository.getConstellationCount() }
-    val achievementsCount = remember(repository.version) { repository.getUnlockedAchievementsCount() }
+    val achievementsCount = remember(repository.version) { repository.getUnlockedAchievements().size }
 
     // Автоматически сбрасываем окно темы при любом уходе с экрана Профиля
     DisposableEffect(Unit) {

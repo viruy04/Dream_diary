@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,87 +42,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.dreamdiary.R
 import com.example.dreamdiary.components.ScreenHeader
-
-private data class Achievement(
-    val titleRes: Int,
-    val descriptionRes: Int,
-    val conditionRes: Int,
-    val iconRes: Int,
-    val isUnlocked: Boolean,
-    val dateRes: Int? = null
-)
-
-private val achievements = listOf(
-    Achievement(
-        R.string.achievement_first_sparkle,
-        R.string.achievement_first_sparkle_description,
-        R.string.achievement_first_sparkle_condition,
-        R.drawable.achievement_first_sparkle,
-        true,
-        R.string.achievement_date_demo_1
-    ),
-    Achievement(
-        R.string.achievement_moon_archive,
-        R.string.achievement_moon_archive_description,
-        R.string.achievement_moon_archive_condition,
-        R.drawable.achievement_moon_archive,
-        true,
-        R.string.achievement_date_demo_2
-    ),
-    Achievement(
-        R.string.achievement_galaxy,
-        R.string.achievement_galaxy_description,
-        R.string.achievement_galaxy_condition,
-        R.drawable.achievement_galaxy,
-        true,
-        R.string.achievement_date_demo_3
-    ),
-    Achievement(
-        R.string.achievement_constellation,
-        R.string.achievement_constellation_description,
-        R.string.achievement_constellation_condition,
-        R.drawable.achievement_constellation,
-        false
-    ),
-    Achievement(
-        R.string.achievement_shooting_star,
-        R.string.achievement_shooting_star_description,
-        R.string.achievement_shooting_star_condition,
-        R.drawable.achievement_shooting_star,
-        false
-    ),
-    Achievement(
-        R.string.achievement_world_explorer,
-        R.string.achievement_world_explorer_description,
-        R.string.achievement_world_explorer_condition,
-        R.drawable.achievement_world_explorer,
-        false
-    ),
-    Achievement(
-        R.string.achievement_nebula,
-        R.string.achievement_nebula_description,
-        R.string.achievement_nebula_condition,
-        R.drawable.achievement_nebula,
-        false
-    ),
-    Achievement(
-        R.string.achievement_universe_guardian,
-        R.string.achievement_universe_guardian_description,
-        R.string.achievement_universe_guardian_condition,
-        R.drawable.achievement_universe_guardian,
-        false
-    )
-)
+import com.example.dreamdiary.data.AchievementType
+import com.example.dreamdiary.db.DreamRepository
 
 @Composable
 fun AchievementsScreen(onBack: () -> Unit = {}) {
-    var selectedAchievement by remember {
-        mutableStateOf<Achievement?>(null)
-    }
-
-    val unlockedCount = achievements.count { it.isUnlocked }
+    val context = LocalContext.current
+    val repository = remember(context) { DreamRepository.get(context) }
+    val unlocked = remember(repository, repository.version) { repository.getUnlockedAchievements() }
+    var selectedAchievement by remember { mutableStateOf<AchievementType?>(null) }
+    val achievements = AchievementType.entries
+    val unlockedCount = unlocked.size
     val totalCount = achievements.size
-
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier
@@ -172,17 +104,19 @@ fun AchievementsScreen(onBack: () -> Unit = {}) {
         items(achievements) { achievement ->
             AchievementCard(
                 achievement = achievement,
+                unlocked = achievement in unlocked,
                 onClick = { selectedAchievement = achievement }
             )
         }
     }
 
     selectedAchievement?.let { achievement ->
+        val date = unlocked[achievement]
         AlertDialog(
             onDismissRequest = { selectedAchievement = null },
             title = {
                 Text(
-                    text = if (achievement.isUnlocked) {
+                    text = if (date != null) {
                         stringResource(achievement.titleRes)
                     } else {
                         stringResource(R.string.achievement_locked_title)
@@ -191,34 +125,20 @@ fun AchievementsScreen(onBack: () -> Unit = {}) {
             },
             text = {
                 Column {
-                    if (achievement.isUnlocked) {
+                    if (date != null) {
                         Text(stringResource(achievement.descriptionRes))
-
                         Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = stringResource(
-                                R.string.achievement_condition,
-                                stringResource(achievement.conditionRes)
-                            )
+                    }
+                    Text(
+                        stringResource(
+                            R.string.achievement_condition,
+                            stringResource(achievement.conditionRes)
                         )
-
-                        achievement.dateRes?.let { dateRes ->
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                text = stringResource(
-                                    R.string.achievement_received_date,
-                                    stringResource(dateRes)
-                                )
-                            )
-                        }
-                    } else {
-                        Text(
-                            stringResource(
-                                R.string.achievement_locked_description
-                            )
-                        )
+                    )
+                    if (date != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val formattedDate = date.split("-").reversed().joinToString(".")
+                        Text(stringResource(R.string.achievement_received_date, formattedDate))
                     }
                 }
             },
@@ -235,11 +155,10 @@ fun AchievementsScreen(onBack: () -> Unit = {}) {
 
 @Composable
 private fun AchievementCard(
-    achievement: Achievement,
+    achievement: AchievementType,
+    unlocked: Boolean,
     onClick: () -> Unit
 ) {
-    val unlocked = achievement.isUnlocked
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
