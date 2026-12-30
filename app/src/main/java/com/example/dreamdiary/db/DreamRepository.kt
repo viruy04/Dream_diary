@@ -2,7 +2,6 @@ package com.example.dreamdiary.db
 
 import android.content.ContentValues
 import android.content.Context
-import android.database.DatabaseUtils
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -180,8 +179,8 @@ class DreamRepository private constructor(context: Context) {
         ConstellationLogic.countGroups(getDreamsOldestFirst().map { it.tags })
 
     // Открытые достижения
-    fun getUnlockedAchievementsCount(): Int =
-        DatabaseUtils.queryNumEntries(dbHelper.readableDatabase, DBHelper.TABLE_ACHIEVEMENTS).toInt()
+    fun getUnlockedAchievements(): Map<AchievementType, String> =
+        AchievementType.unlockedFrom(loadUnlocked())
 
     // Не выполнил ли юзер условия для новых достижений
     private fun unlockEarnedAchievements() {
